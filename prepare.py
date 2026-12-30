@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: MIT
 from pathlib import Path
 import sys
+import re
 
 root = Path(__file__).parent / "upstream"
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True)
+version = re.search(r"^AC_INIT\(\[sudo\],\s*\[([^]]+)\]", (root / "configure.ac").read_text(), re.M)
+if not version:
+    sys.exit("Cannot determine sudo version from upstream/configure.ac")
+(out / "sudo_version.h").write_text(f'#define SUDO_VERSION "{version[1]}"\n')
+
 for path in ("plugins/sudoers/find_path.c", "plugins/sudoers/goodpath.c",
              "plugins/sudoers/rationalize.c", "lib/util/strsplit.c",
              "lib/util/basename.c", "src/exec_common.c"):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 prepare_source(sudo sudo-project/sudo d3470740fe500bab6168acdd82ac4f06181b92ad src/exec_common.c)
 set(port "${CMAKE_CURRENT_BINARY_DIR}/port")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare.py)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare.py upstream/configure.ac)
 execute_process(COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/prepare.py" "${port}"
     COMMAND_ERROR_IS_FATAL ANY)
 set(sources)
@@ -10,6 +10,6 @@ foreach(f find_path goodpath rationalize strsplit basename exec_common)
 endforeach()
 add_executable(SUDO.EXE src/main.c ${sources})
 target_compile_definitions(SUDO.EXE PRIVATE NDEBUG)
-target_include_directories(SUDO.EXE PRIVATE include ../system/utils)
+target_include_directories(SUDO.EXE PRIVATE include ../system/utils "${port}")
 target_link_libraries(SUDO.EXE PRIVATE EFI64DOS::pam EFI64DOS::runtime)
 add_dependencies(SUDO.EXE host-tcc)

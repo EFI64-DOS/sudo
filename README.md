@@ -11,10 +11,24 @@ frontend uses a foreground console, masked or hidden password input and the kern
 account service. It searches `/usr/bin:/bin`, tries the native .exe suffix,
 and supplies a clean root environment. There is no setuid executable bit.
 
-Run `sudo whoami`, `sudo -i` for a root shell in /home/root, or `sudo -s`
-to keep the current working directory. Use `sudo -l` to check access or
-`sudo -v` to authenticate. Each invocation authenticates independently.
+Run `sudo whoami` to execute a command as root. Options following the
+command belong to that command. For example, `sudo uname --version`
+asks uname for its version.
+
+| Option | Behavior |
+| --- | --- |
+| `-V`, `--version` | Print the upstream version from `configure.ac` and identify the EFI64-DOS port without authentication. |
+| `-h`, `--help` | Show available options without authentication. |
+| `-v`, `--validate` | Check credentials and exit silently on success. |
+| `-l`, `--list` | Check authorization and report the allowed commands. |
+| `-n`, `--non-interactive` | Fail instead of prompting when authentication is required. |
+| `-i`, `--login` | Start a root shell in `/home/root`. |
+| `-s`, `--shell` | Start a root shell in the current directory. |
+| `-u root`, `--user=root` | Select the root target explicitly. |
+
 Only root is supported as a target. Root callers need no password.
+Each invocation authenticates independently. Successful validation does
+not cache credentials for the next invocation.
 
 The kernel checks the invoking UID's password against /etc/shadow and
 requires explicit membership in the admin row in /etc/group. The following

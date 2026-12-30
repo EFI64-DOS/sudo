@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "edos_sudo.h"
+#include "sudo_version.h"
 #include "session.h"
+#include <getopt.h>
 
 static int authorize(void) {
     if (!getuid()) return 0;
@@ -16,32 +18,82 @@ static int authorize(void) {
     return rc;
 }
 
+static void usage(FILE *out) {
+    fputs("usage: sudo [-n] [-u root] [--] command [args...]\n"
+          "       sudo [-n] -i|-s|-v|-l\n"
+          "       sudo -h|-V\n",out);
+}
+
 int main(int argc,char **argv) {
-    int i=1,login=0,check=0;
+    static const struct option options[]={
+        {"help",no_argument,NULL,'h'},
+        {"version",no_argument,NULL,'V'},
+        {"validate",no_argument,NULL,'v'},
+        {"list",no_argument,NULL,'l'},
+        {"login",no_argument,NULL,'i'},
+        {"shell",no_argument,NULL,'s'},
+        {"user",required_argument,NULL,'u'},
+        {"non-interactive",no_argument,NULL,'n'},
+        {NULL,0,NULL,0}
+    };
+    int mode=0,noninteractive=0,c;
+    // Stop at the command so its flags are passed through unchanged.
+    while ((c=getopt_long(argc,argv,"+hVvlisu:n",options,NULL))!=-1) {
+        switch (c) {
+        case 'u':
+            if (strcmp(optarg,"root") && strcmp(optarg,"#0")) {
+                fputs("sudo: only the root target is supported\n",stderr);
+                return 1;
+            }
+            break;
+        case 'n': noninteractive=1; break;
+        case 'h': case 'V': case 'v': case 'l': case 'i': case 's':
+            if (mode && mode!=c) goto invalid;
+            mode=c;
+            break;
+        default: goto invalid;
+        }
+    }
+    int i=optind;
+    if (mode && i!=argc) goto invalid;
+    if (mode=='V') {
+        puts("Sudo version " SUDO_VERSION " (EFI64-DOS)");
+        return 0;
+    }
+    if (mode=='h') {
+        usage(stdout);
+        puts("  -h, --help             display this help\n"
+             "  -V, --version          display version information\n"
+             "  -v, --validate         verify credentials without running a command\n"
+             "  -l, --list             list permitted commands\n"
+             "  -n, --non-interactive  fail if a password is required\n"
+             "  -u, --user=root        select the root account\n"
+             "  -i, --login            start a shell in /home/root\n"
+             "  -s, --shell            start a shell in the current directory\n"
+             "  --                     end sudo options");
+        return 0;
+    }
+    if (!mode && i==argc) goto invalid;
+    if (noninteractive && getuid()) {
+        fputs("sudo: a password is required\n",stderr);
+        return 1;
+    }
     char *shell[]={"/bin/sh.exe",NULL};
-    for (;i<argc && argv[i][0]=='-';i++) {
-        if (!strcmp(argv[i],"--")) { i++; break; }
-        if (!strcmp(argv[i],"-u") && i+1<argc && !strcmp(argv[i+1],"root")) { i++; continue; }
-        if (i+1!=argc) goto usage;
-        if (!strcmp(argv[i],"-v") || !strcmp(argv[i],"-l")) check=1;
-        else if (!strcmp(argv[i],"-i")) login=1;
-        else if (strcmp(argv[i],"-s")) goto usage;
+    if (mode=='i' || mode=='s') {
         argv=shell;
         i=0;
-        break;
     }
-    if (!argv[i]) goto usage;
     if (authorize()) {
         fputs("sudo: authentication failed or access denied\n",stderr);
         return 1;
     }
-    if (check) {
+    if (mode=='v' || mode=='l') {
         request(ACCOUNT_CANCEL,NULL);
-        puts("Allowed to run all commands as root.");
+        if (mode=='l') puts("Allowed to run all commands as root.");
         return 0;
     }
     if (setgid(0) || setuid(0)) { perror("sudo"); return 1; }
-    if (login && efi64dos_syscall(SYS_CHDIR,(uintptr_t)"/home/root",0,0)) return 1;
+    if (mode=='i' && efi64dos_syscall(SYS_CHDIR,(uintptr_t)"/home/root",0,0)) return 1;
     struct stat sb;
     char *path=NULL,exe[256];
     const char *search="/usr/bin:/bin";
@@ -54,7 +106,7 @@ int main(int argc,char **argv) {
     sudo_execve(-1,path,argv+i,env,-1,0);
     perror(path);
     return 126;
-usage:
-    fputs("usage: sudo [-u root] [--] command [args...] | sudo -i|-s|-v|-l\n",stderr);
+invalid:
+    usage(stderr);
     return 2;
 }
