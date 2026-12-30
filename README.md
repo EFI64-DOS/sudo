@@ -7,7 +7,7 @@ in `upstream/` or fetches the pinned revision from sudo-project/sudo.
 
 This focused port uses upstream sudoers path lookup, executable checks,
 path normalization, string helpers and the upstream execve path. The EDOS
-frontend uses a foreground console, hidden password input and the kernel
+frontend uses a foreground console, masked or hidden password input and the kernel
 account service. It searches `/usr/bin:/bin`, tries the native .exe suffix,
 and supplies a clean root environment. There is no setuid executable bit.
 
@@ -21,12 +21,17 @@ requires explicit membership in the admin row in /etc/group. The following
 is the complete policy installed by Setup in /etc/sudoers.
 
 ```
+Defaults pwfeedback
 root ALL=(ALL:ALL) ALL
 %admin ALL=(ALL:ALL) ALL
 ```
 
 Keep /etc and these files owned by root. The sudoers file accepts modes
-0440 or 0600. Only the two principals above, the ALL command grant,
+0440 or 0600. With `Defaults pwfeedback`, sudo prints one asterisk per
+typed password character on the console. Backspace removes the last one.
+This reveals the password length. Remove the line or use
+`Defaults !pwfeedback` to hide input. Other prompts remain unchanged.
+Only these defaults, the two principals above, the ALL command grant,
 blank lines and full-line comments are supported. Unsupported rules deny
 non-root access. Do not use includes, aliases, command restrictions or
 NOPASSWD. There are no dynamic plugins, timestamp cache, sudoedit or PTY

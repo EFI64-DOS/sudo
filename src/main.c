@@ -8,7 +8,8 @@ static int authorize(void) {
     if (request(ACCOUNT_PROFILE,&a)) return -1;
     char prompt[80];
     snprintf(prompt,sizeof prompt,"[sudo] password for %s: ",a.name);
-    int rc=input(prompt,a.password,sizeof a.password,1);
+    int masked=request(ACCOUNT_PWFEEDBACK,&a)==0 && isatty(1);
+    int rc=input(prompt,a.password,sizeof a.password,masked ? INPUT_MASKED : 1);
     if (!rc) rc=request(ACCOUNT_SUDO,&a);
     volatile char *p=a.password;
     for (size_t i=0;i<sizeof a.password;i++) p[i]=0;
