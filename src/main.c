@@ -4,6 +4,10 @@
 #include "session.h"
 #include <getopt.h>
 
+#ifndef EDOS_PASSWD_TRIES
+#define EDOS_PASSWD_TRIES 1
+#endif
+
 static int authorize(void) {
     if (!getuid()) return 0;
     OsAccount a={0};
@@ -11,11 +15,20 @@ static int authorize(void) {
     char prompt[80];
     snprintf(prompt,sizeof prompt,"[sudo] password for %s: ",a.name);
     int masked=request(ACCOUNT_PWFEEDBACK,&a)==0 && isatty(1);
-    int rc=input(prompt,a.password,sizeof a.password,masked ? INPUT_MASKED : 1);
-    if (!rc) rc=request(ACCOUNT_SUDO,&a);
-    volatile char *p=a.password;
-    for (size_t i=0;i<sizeof a.password;i++) p[i]=0;
-    return rc;
+    if (!request(ACCOUNT_LECTURE,&a)) {
+        fputs("\nYou are about to run a command as root.\n"
+              "Respect other users' privacy, check the command carefully,\n"
+              "and remember that your changes can affect the entire system.\n\n",stderr);
+    }
+    for (int attempt=0; attempt<EDOS_PASSWD_TRIES; ++attempt) {
+        int cancelled=input(prompt,a.password,sizeof a.password,masked ? INPUT_MASKED : 1);
+        int rc=cancelled ? -1 : request(ACCOUNT_SUDO,&a);
+        volatile char *p=a.password;
+        for (size_t i=0;i<sizeof a.password;i++) p[i]=0;
+        if (cancelled || !rc) return rc;
+        if (attempt+1<EDOS_PASSWD_TRIES) fputs("Sorry, try again.\n",stderr);
+    }
+    return -1;
 }
 
 static void usage(FILE *out) {

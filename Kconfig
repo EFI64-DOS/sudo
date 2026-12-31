@@ -1,0 +1,3 @@
+config SUDO
+    bool "sudo"
+    default y if !MINIMAL

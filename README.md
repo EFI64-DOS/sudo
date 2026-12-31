@@ -36,6 +36,7 @@ is the complete policy installed by Setup in /etc/sudoers.
 
 ```
 Defaults pwfeedback
+Defaults lecture = once
 root ALL=(ALL:ALL) ALL
 %admin ALL=(ALL:ALL) ALL
 ```
@@ -45,6 +46,10 @@ Keep /etc and these files owned by root. The sudoers file accepts modes
 typed password character on the console. Backspace removes the last one.
 This reveals the password length. Remove the line or use
 `Defaults !pwfeedback` to hide input. Other prompts remain unchanged.
+With `Defaults lecture = once`, sudo displays a reminder before the password
+prompt until the user first authenticates successfully. The kernel records
+that event in a root-owned `/etc/.sudo-lectured-UID` file. Removing that
+file resets the reminder for that UID.
 Only these defaults, the two principals above, the ALL command grant,
 blank lines and full-line comments are supported. Unsupported rules deny
 non-root access. Do not use includes, aliases, command restrictions or
